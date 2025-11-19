@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>JELLY TOWERS FINAL</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap');
+
+        * { 
+            box-sizing: border-box; 
+            -webkit-tap-highlight-color: transparent; 
+            user-select: none; -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0; padding: 0; 
+            width: 100vw; height: 100vh;
+            background: linear-gradient(180deg, #4facfe 0%, #00f2fe 100%);
+            font-family: 'Fredoka One', cursive; 
+            overflow: hidden; /* Genel sayfa kaymasını engelle */
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            touch-action: none; /* Sayfa genelinde zoom/scroll engelle */
+        }
+
+        /* --- DEKORATİF ARKA PLAN --- */
+        .bg-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: hidden; }
+        
+        .sun-character { position: absolute; top: -30px; right: -30px; width: 150px; height: 150px; background: #FDB813; border-radius: 50%; box-shadow: 0 0 40px #FDB813; animation: sunSpin 30s linear infinite; }
+        .sun-face { position: relative; width: 100%; height: 100%; }
+        .sun-glasses { position: absolute; top: 40%; left: 20%; width: 60%; height: 20%; background: #333; border-radius: 0 0 20px 20px; }
+        .sun-glasses::before, .sun-glasses::after { content: ''; position: absolute; top: -8px; width: 45%; height: 120%; background: #333; border-radius: 50%; } .sun-glasses::after { right: 0; }
+        .sun-glasses-bridge { position: absolute; top: 0; left: 45%; width: 10%; height: 5px; background: #333; }
+        .sun-smile { position: absolute; bottom: 25%; left: 35%; width: 30%; height: 15%; border-bottom: 5px solid #333; border-radius: 50%; }
+        .sun-ray { position: absolute; top: 50%; left: 50%; width: 200%; height: 10px; background: rgba(253, 184, 19, 0.4); transform-origin: center; z-index: -1; border-radius: 10px; }
+        @keyframes sunSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        .rainbow { position: absolute; width: 150%; height: 60%; border-radius: 50%; top: 70%; left: 50%; transform: translate(-50%, 0); box-shadow: 0 0 0 20px rgba(255, 107, 107, 0.2), 0 0 0 40px rgba(255, 159, 67, 0.2), 0 0 0 60px rgba(254, 202, 87, 0.2), 0 0 0 80px rgba(29, 209, 161, 0.2), 0 0 0 100px rgba(72, 219, 251, 0.2); }
+        .cloud-bg { position: absolute; background: #fff; border-radius: 100px; opacity: 0.8; box-shadow: 0 8px 10px rgba(0,0,0,0.1); animation: floatCloud linear infinite; }
+        .cloud-bg::after, .cloud-bg::before { content: ''; position: absolute; background: #fff; border-radius: 50%; }
+        .cloud-bg::after { width: 50%; height: 100%; top: -50%; left: 15%; } .cloud-bg::before { width: 40%; height: 80%; top: -40%; right: 15%; }
+        @keyframes floatCloud { from { transform: translateX(-120%); } to { transform: translateX(120vw); } }
+
+        /* --- EKRANLAR --- */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            transition: opacity 0.3s;
+        }
+
+        /* --- HARİTA (DÜZELTİLDİ: Scroll + Çizgiler) --- */
+        #level-map-screen {
+            display: none;
+            background: linear-gradient(180deg, #74ebd5 0%, #ACB6E5 100%);
+            overflow-y: auto !important; /* Scrollu zorla aç */
+            -webkit-overflow-scrolling: touch; /* iOS akıcı scroll */
+            touch-action: pan-y; /* Sadece dikey kaydırmaya izin ver */
+            z-index: 15;
+        }
+        #map-content {
+            position: relative; width: 100%; 
+            height: 550vh; /* Yeterince uzun */
+            padding-bottom: 150px; /* Alt buton için boşluk */
+            z-index: 1; /* İçerik katmanı */
+        }
+        .map-header-fixed {
+            position: fixed; top: 0; left: 0; width: 100%;
+            background: rgba(255,255,255,0.15); backdrop-filter: blur(5px);
+            text-align: center; z-index: 50; padding: 15px 0; pointer-events: none;
+        }
+        .map-title { margin: 0; color: #fff; font-size: 35px; text-shadow: 2px 2px 0 rgba(0,0,0,0.2); }
+
+        .level-node {
+            position: absolute; width: 60px; height: 60px;
+            background: #fff; border-radius: 50%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 22px; font-weight: bold; color: #FF6B6B;
+            border: 5px solid #fff; box-shadow: 0 6px 0 rgba(0,0,0,0.1);
+            z-index: 20; /* Çizgilerin üstünde */
+            cursor: pointer; transition: transform 0.2s;
+            transform: translateX(-50%); /* Merkezleme */
+        }
+        .level-node:active { transform: translateX(-50%) scale(0.9); }
+        .level-node.locked { background: #bdc3c7; color: #888; border-color: #aaa; }
+        .level-node.completed { background: #2ecc71; color: #fff; border-color: #27ae60; }
+        .level-node.unlocked { background: #3498db; color: #fff; border-color: #2980b9; animation: pulse 1.5s infinite; }
+        
+        /* DÜZELTİLEN ÇİZGİLER */
+        .level-path {
+            position: absolute; 
+            background: rgba(255, 255, 255, 0.7); 
+            height: 8px; 
+            border-radius: 4px;
+            z-index: 10; /* Node'ların altında */
+            transform-origin: top left;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .gold-bubble {
+            position: fixed; top: 70px; right: 20px; width: 80px; height: 80px;
+            background: radial-gradient(circle, #FFD700, #FDB931); border-radius: 50%; border: 4px solid #fff;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: #fff; box-shadow: 0 5px 15px rgba(0,0,0,0.2); z-index: 90;
+        }
+
+        .fixed-back-btn {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+            z-index: 200; min-width: 180px; box-shadow: 0 6px 0 #c0392b; background: #FF6B6B; color: white;
+            border: 4px solid white; border-radius: 50px; padding: 15px; font-family: 'Fredoka One'; font-size: 20px;
+        }
+
+        /* --- OYUN ALANI & KONTROLLER --- */
+        #game-wrapper { 
+            display: none; width: 100%; height: 100%; 
+            z-index: 20; touch-action: none; /* Oyun içi kaydırmayı kapat */
+        }
+        /* Full Screen Canvas Overlay for Touch */
+        #game-touch-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 5; /* Canvas üstünde görünmez katman */
+        }
+        
+        #game-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            /* Arka plan oyunda da görünsün diye transparan */
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* Oyun İçi UI */
+        .game-header {
+            position: absolute; top: 15px; left: 15px; right: 15px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            pointer-events: none; z-index: 30;
+        }
+        .info-box {
+            background: rgba(255,255,255,0.9); color: #FF6B6B; padding: 6px 12px;
+            border-radius: 12px; font-size: 16px; box-shadow: 0 3px 5px rgba(0,0,0,0.1);
+            display: flex; flex-direction: column;
+        }
+        .score-box {
+            background: #fff; color: #333; font-size: 32px; padding: 5px 25px;
+            border-radius: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            position: absolute; left: 50%; transform: translateX(-50%); top: 50px;
+        }
+        .timer-box {
+            background: #fff; color: #e74c3c; font-size: 20px; padding: 8px 12px;
+            border-radius: 50%; width: 50px; height: 50px;
+            display: flex; justify-content: center; align-items: center;
+            box-shadow: 0 3px 5px rgba(0,0,0,0.1); border: 3px solid #e74c3c;
+        }
+        #pause-btn {
+            pointer-events: auto; background: #fff; width: 45px; height: 45px;
+            border-radius: 10px; display: flex; justify-content: center; align-items: center;
+            font-size: 20px; color: #555; box-shadow: 0 4px 0 #ccc;
+        }
+
+        /* Sürükle Bırak İpucu */
+        #drag-hint {
+            position: absolute; bottom: 100px; width: 100%; text-align: center;
+            color: rgba(255,255,255,0.7); font-size: 18px; text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            pointer-events: none; animation: fadeHint 3s forwards;
+        }
+        @keyframes fadeHint { 0% {opacity: 1;} 80% {opacity: 1;} 100% {opacity: 0;} }
+
+        /* --- MODALLAR VE DİĞER STİLLER AYNI --- */
+        .menu-buttons-col { display: flex; flex-direction: column; gap: 15px; width: 80%; max-width: 300px; }
+        .menu-btn { background: #fff; color: #FF6B6B; font-family: 'Fredoka One'; font-size: 22px; padding: 15px; border: 4px solid #fff; border-radius: 50px; box-shadow: 0 6px 0 #efefef; width: 100%; }
+        .menu-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #efefef; }
+        .menu-btn.continue { background: #FFD700; color: #fff; border-color: #ffeaa7; box-shadow: 0 6px 0 #d4b100; }
+        .menu-btn.records { background: #a29bfe; color: #fff; border-color: #a29bfe; box-shadow: 0 6px 0 #6c5ce7; }
+        
+        .overlay-screen { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(5px); z-index: 200; flex-direction: column; align-items: center; justify-content: center; }
+        .modal-content { background: #fff; width: 85%; max-width: 350px; border-radius: 25px; padding: 20px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.4); border: 6px solid #89f7fe; }
+        
+        .shop-item { background: #f4f4f4; margin: 10px 0; padding: 12px; border-radius: 15px; display: flex; justify-content: space-between; align-items: center; border: 2px solid #eee; }
+        .shop-item-title { font-size: 16px; color: #333; font-weight: bold; display: block; margin-bottom: 4px; }
+        .shop-item-price { font-size: 14px; color: #f39c12; font-weight: bold; }
+        .shop-btn { padding: 8px 16px; font-size: 14px; border-radius: 20px; background: #2ecc71; color: white; border: none; }
+        
+        #lang-btn { position: absolute; top: 20px; left: 20px; background: #fff; color: #333; padding: 8px 15px; border-radius: 15px; font-family: 'Fredoka One'; font-size: 18px; border: none; box-shadow: 0 4px 0 #ccc; }
+        h1.game-title { font-size: 50px; color: #fff; margin: 10px 0 30px 0; text-align: center; text-shadow: 4px 4px 0 #2980b9; width: 100%; }
+        #mode-alert { display: none; position: absolute; top: 20%; left: 50%; transform: translateX(-50%); background: rgba(255, 255, 255, 0.95); color: #e74c3c; padding: 10px 30px; border-radius: 30px; font-size: 22px; border: 3px solid #e74c3c; z-index: 40; white-space: nowrap; box-shadow: 0 5px 15px rgba(0,0,0,0.2); animation: flashAlert 1s infinite; }
+        
+        .mascot-container { position: relative; width: 130px; height: 130px; margin-bottom: 10px; animation: mascotJump 2s infinite ease-in-out; }
+        .mascot-body { width: 100%; height: 100%; background: #FF6B6B; border-radius: 40% 40% 15% 15%; border: 5px solid rgba(255,255,255,0.6); box-shadow: inset -10px -10px 20px rgba(0,0,0,0.1); position: relative; display: flex; justify-content: center; align-items: center; animation: mascotSquish 2s infinite ease-in-out; }
+        .mascot-eye { width: 30px; height: 30px; background: #fff; border-radius: 50%; margin: 0 6px; position: relative; margin-top: -20px; animation: mascotBlink 4s infinite; }
+        .mascot-pupil { width: 12px; height: 12px; background: #333; border-radius: 50%; position: absolute; top: 8px; right: 6px; }
+        .mascot-smile { position: absolute; bottom: 30px; width: 35px; height: 15px; border-bottom: 5px solid #fff; border-radius: 50%; }
+        .mascot-cheek { position: absolute; top: 65px; width: 20px; height: 10px; background: rgba(255,0,0,0.2); border-radius: 50%; }
+        @keyframes mascotJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+        @keyframes mascotSquish { 0%, 100% { transform: scale(1.05, 0.95); } 50% { transform: scale(0.95, 1.05); } }
+        @keyframes mascotBlink { 0%, 45%, 55%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.1); } }
+    </style>
+</head>
+<body>
+
+    <div class="bg-layer">
+        <div class="sun-character"><div class="sun-face"><div class="sun-glasses"><div class="sun-glasses-bridge"></div></div><div class="sun-smile"></div></div><div class="sun-ray" style="transform: rotate(0deg);"></div><div class="sun-ray" style="transform: rotate(45deg);"></div><div class="sun-ray" style="transform: rotate(90deg);"></div><div class="sun-ray" style="transform: rotate(135deg);"></div></div>
+        <div class="rainbow"></div>
+        <div class="cloud-bg" style="width:180px; height:50px; top:10%; left:5%; animation-duration:25s;"></div>
+        <div class="cloud-bg" style="width:250px; height:70px; top:20%; right:-10%; animation-duration:35s;"></div>
+    </div>
+
+    <div id="main-menu" class="screen">
+        <button id="lang-btn" onclick="toggleLanguage()">🇹🇷 TR</button>
+        <div class="mascot-container" style="margin-top: -50px;"><div class="mascot-body"><div class="mascot-eye"><div class="mascot-pupil"></div></div><div class="mascot-eye"><div class="mascot-pupil"></div></div><div class="mascot-smile"></div><div class="mascot-cheek" style="left:15px;"></div><div class="mascot-cheek" style="right:15px;"></div></div></div>
+        <h1 class="game-title" id="title-text">JELLY TOWERS</h1>
+        <div class="menu-buttons-col">
+            <button class="menu-btn" id="btn-start" onclick="openLevelMap()">START GAME</button>
+            <button class="menu-btn continue" id="btn-continue" onclick="continueLastLevel()">CONTINUE</button>
+            <button class="menu-btn records" id="btn-records" onclick="showRecords()">RECORDS</button>
+        </div>
+    </div>
+
+    <div id="level-map-screen" class="screen">
+        <div class="map-header-fixed"><h2 class="map-title" id="map-title">LEVEL MAP</h2></div>
+        <div class="gold-bubble" onclick="openShop()"><span id="shop-label" style="font-size:10px; opacity:0.9;">SHOP</span><span style="font-size:20px;">🪙</span><span id="total-gold-display" style="font-size:16px; font-weight:bold;">0</span></div>
+        <div id="map-content"></div>
+        <button class="menu-btn fixed-back-btn" id="btn-back-menu" onclick="showMainMenu()">BACK</button>
+    </div>
+
+    <div id="game-wrapper" class="screen">
+        <div id="game-touch-layer"></div>
+        
+        <div id="game-container">
+            <canvas id="gameCanvas"></canvas>
+            <div class="game-header">
+                <div class="info-box"><span style="font-size:12px; opacity:0.8;"><span id="ui-level-label">Lv:</span> <span id="levelDisplay">1</span></span><span style="font-size:14px;"><span id="ui-target-label">Tgt:</span> <span id="targetDisplay">100</span></span></div>
+                <div id="pause-btn" onclick="togglePause()">II</div>
+                <div class="timer-box"><span id="timer">60</span></div>
+            </div>
+            <div class="score-box"><span id="score">0</span></div>
+            <div id="mode-alert">MODE ALERT</div>
+            <div id="drag-hint">↔️ DRAG TO MOVE ↔️</div>
+        </div>
+    </div>
+
+    <div id="shop-modal" class="overlay-screen">
+        <div class="modal-content">
+            <h2 id="shop-header" style="margin-top:0; color:#333;">🛒 SHOP</h2>
+            <p style="color:#555;"><span id="balance-label">Bal:</span> <span id="shop-balance" style="color:#f39c12; font-weight:bold;">0</span> 🪙</p>
+            <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:10px;">
+                <div class="shop-item"><div class="shop-item-info"><span class="shop-item-title" id="ad-item-title">📺 Watch Ad</span><span class="shop-item-price" id="ad-item-price">Free 50</span></div><button class="shop-btn" id="btn-watch-ad" onclick="watchAd()" style="background:#3498db;">WATCH</button></div>
+                <div class="shop-item"><div class="shop-item-info"><span class="shop-item-title" id="skip-item-title">⏩ Skip Level</span><span class="shop-item-price">50 Coins</span></div><button class="shop-btn" id="btn-buy-skip" onclick="buySkipLevel()">BUY</button></div>
+                <div class="shop-item"><div class="shop-item-info"><span class="shop-item-title" id="color-item-title">🎨 Colors</span><span class="shop-item-price">50 Coins</span></div><button class="shop-btn" id="btn-buy-color" onclick="buyNewColors()">BUY</button></div>
+            </div>
+            <div id="shop-message" style="height:20px; color:#2ecc71; font-size:12px; font-weight:bold; margin-bottom:5px;"></div>
+            <button class="menu-btn" id="btn-close-shop" onclick="closeShop()" style="background:#e74c3c; color:white; padding:10px; font-size:18px;">CLOSE</button>
+        </div>
+    </div>
+
+    <div id="records-modal" class="overlay-screen"><div class="modal-content"><h2 id="records-header" style="color:#333;">RECORDS</h2><div id="records-list" style="max-height:200px; overflow-y:auto; text-align:left; color:#555;"></div><button class="menu-btn" id="btn-close-records" onclick="hideRecords()" style="background:#e74c3c; color:white; margin-top:10px; padding:10px;">CLOSE</button></div></div>
+    <div id="pause-menu" class="overlay-screen"><h1 id="paused-title" style="color:white; font-size:40px;">PAUSED</h1><div class="menu-buttons-col"><button class="menu-btn" id="btn-resume" onclick="togglePause()">RESUME</button><button class="menu-btn" id="btn-pause-map" onclick="openLevelMap()">MAP</button><button class="menu-btn records" id="btn-pause-menu" onclick="showMainMenu()">MENU</button></div></div>
+    <div id="game-over-screen" class="overlay-screen"><h1 id="fail-title" style="color:white;">FAILED!</h1><div style="color:#ddd; margin-bottom:20px;"><span id="fail-score-label">Score:</span> <span id="fail-score">0</span></div><div class="menu-buttons-col"><button class="menu-btn continue" id="btn-fail-retry" onclick="startLevel(level)">RETRY</button><button class="menu-btn records" id="btn-fail-menu" onclick="showMainMenu()">MENU</button></div></div>
+    <div id="level-cleared-screen" class="overlay-screen"><h1 id="win-title" style="color:#2ecc71;">VICTORY!</h1><div style="color:white;"><span id="win-score-label">Score:</span> <span id="win-score">0</span></div><div style="color:#FFD700; font-size:28px; font-weight:bold; margin:10px 0;">+<span id="win-gold">0</span> GOLD</div><div class="menu-buttons-col"><button class="menu-btn continue" id="btn-next-level" onclick="nextLevel()">NEXT</button><button class="menu-btn" id="btn-claim-map" onclick="openLevelMap()">MAP</button></div></div>
+    <div id="ad-overlay" class="overlay-screen" style="background:#000; z-index:300;"><h1 id="ad-title" style="color:#f1c40f;">ADVERTISEMENT</h1><div id="ad-timer" style="color:#fff; font-size:40px; margin-top:20px;">3</div></div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const touchLayer = document.getElementById('game-touch-layer');
+
+        // --- RESPONSIVE CANVAS ---
+        let canvasScale = 1;
+        function resizeCanvas() {
+            const container = document.getElementById('game-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            canvas.width = w;
+            canvas.height = h;
+            // PC'den mobile geçiş için basit ölçekleme mantığı
+            // Oyun mantığı 400px genişliğe göre kurulu, bu yüzden scale faktörü hesaplıyoruz
+            canvasScale = w / 400; 
+        }
+        window.addEventListener('resize', resizeCanvas);
+        setTimeout(resizeCanvas, 100);
+
+        // --- TOUCH CONTROLS (DRAG TO MOVE) ---
+        let isDragging = false;
+        let dragStartX = 0;
+        let blockStartX = 0;
+
+        function initDragControls() {
+            touchLayer.addEventListener('touchstart', (e) => {
+                if(gameOver || isPaused || !activeBlock) return;
+                isDragging = true;
+                dragStartX = e.touches[0].clientX;
+                blockStartX = activeBlock.x;
+            }, {passive: false});
+
+            touchLayer.addEventListener('touchmove', (e) => {
+                if(!isDragging || gameOver || isPaused || !activeBlock) return;
+                e.preventDefault(); // Scroll engelle
+                
+                const currentX = e.touches[0].clientX;
+                const deltaX = (currentX - dragStartX) / canvasScale; // Scale'e göre düzelt
+                
+                let newX = blockStartX + deltaX;
+                
+                // Sınırla
+                if(newX < 0) newX = 0;
+                if(newX + activeBlock.width > 400) newX = 400 - activeBlock.width; // 400 is logic width
+                
+                activeBlock.x = newX;
+                
+                // Aşağı Hızlı Çekme (Opsiyonel, şimdilik sadece yön)
+            }, {passive: false});
+
+            touchLayer.addEventListener('touchend', () => {
+                isDragging = false;
+            });
+        }
+        initDragControls();
+
+        // --- OYUN MANTIĞI (Değişkenler & Fonksiyonlar) ---
+        const BLOCK_SIZE = 60; // PC ile aynı kaldı, scale ile küçülecek
+        const SCROLL_THRESHOLD = 300; 
+        const OVERLAP_THRESHOLD = 0.5; 
+        const TOTAL_LEVELS = 50; 
+        let dropSpeed = 3.5; let moveSpeed = 6; let score = 0; let currentLevelRecord = 0; let level = 1; 
+        let maxUnlockedLevel = 1; let targetScore = 100; let totalGold = 0; 
+        let isWitcherMode = false; let isWindyMode = false; let isMovingTowerMode = false; let isGhostMode = false;
+        let towerDirection = 1; let towerMoveSpeed = 1; let currentWindForce = 0;
+        const PALETTES = [['#FF9AA2', '#FFB7B2', '#FFDAC1', '#E2F0CB', '#B5EAD7', '#C7CEEA']];
+        let activePaletteIndex = 0;
+        let timeLeft = 60; let lastTime = 0; let gameOver = false; let isPaused = false; let isCollapsing = false; let animationId;
+        let tower = []; let activeBlock; 
+
+        // Map Logic
+        const LEVEL_POSITIONS = [];
+        for(let i = 1; i <= TOTAL_LEVELS; i++) {
+            let percentY = 96 - ((i-1) * 1.9);
+            let percentX = 50 + 35 * Math.sin(i * 0.8);
+            LEVEL_POSITIONS.push({ left: percentX, top: percentY });
+        }
+
+        // Translations
+        const translations = {
+            en: { title: "JELLY TOWERS", start: "START", continue: "CONTINUE", records: "RECORDS", mapTitle: "LEVEL MAP", shop: "SHOP", backMenu: "BACK", shopHeader: "🛒 SHOP", balance: "Balance:", watchAd: "📺 Watch Ad", freeCoins: "Free 50", skipLevel: "⏩ Skip Level", changeColor: "🎨 Colors", buy: "BUY", max: "MAX", close: "CLOSE", recordsHeader: "🏆 RECORDS", paused: "PAUSED", resume: "RESUME", failed: "FAILED!", dontGiveUp: "Don't give up!", retry: "RETRY", menu: "MENU", victory: "VICTORY!", score: "Score:", nextLevel: "NEXT", claimMap: "MAP", levelLabel: "Lvl:", targetLabel: "Tgt:", recordLabel: "Rec:", modeWitcher: "⚠️ SPIKES!", modeWind: "💨 WINDY!", modeTower: "🏚️ MOVING!", modeGhost: "👻 GHOST!", witcherDrop: "⬇️ AVOID! ⬇️", shopMsgAd: "Thanks! +50", shopMsgSkip: "Skipped!", shopMsgColor: "Changed!", shopMsgPoor: "No Gold!", adTitle: "ADVERTISEMENT", dragHint: "↔️ DRAG TO MOVE ↔️" },
+            tr: { title: "JOLE KULELER", start: "BASLA", continue: "DEVAM", records: "REKOR", mapTitle: "HARITA", shop: "MARKET", backMenu: "GERI", shopHeader: "🛒 MARKET", balance: "Bakiye:", watchAd: "📺 Izle", freeCoins: "50 Altin", skipLevel: "⏩ Gec", changeColor: "🎨 Renkler", buy: "AL", max: "SON", close: "KAPAT", recordsHeader: "🏆 REKOR", paused: "DURDU", resume: "DEVAM", failed: "KAYBETTIN!", dontGiveUp: "Pes Etme!", retry: "TEKRAR", menu: "MENU", victory: "ZAFER!", score: "Puan:", nextLevel: "SONRAKI", claimMap: "HARITA", levelLabel: "Bol:", targetLabel: "Hdf:", recordLabel: "Rek:", modeWitcher: "⚠️ DIKEN!", modeWind: "💨 RUZGAR!", modeTower: "🏚️ HAREKET!", modeGhost: "👻 HAYALET!", witcherDrop: "⬇️ BOSLUGA! ⬇️", shopMsgAd: "Sagol! +50", shopMsgSkip: "Gecildi!", shopMsgColor: "Degisti!", shopMsgPoor: "Yetersiz!", adTitle: "REKLAM", dragHint: "↔️ SURUKLE ↔️" }
+        };
+        let currentLang = 'en';
+
+        window.onload = function() {
+            loadProgress(); 
+            document.getElementById('lang-btn').innerText = '🇹🇷 TR'; 
+            updateLanguage(); 
+            showMainMenu(); 
+            resizeCanvas();
+        };
+
+        function toggleLanguage() { currentLang = currentLang === 'en' ? 'tr' : 'en'; document.getElementById('lang-btn').innerHTML = currentLang === 'en' ? '🇹🇷 TR' : '🇬🇧 EN'; updateLanguage(); }
+        function updateLanguage() {
+            const t = translations[currentLang];
+            const ids = { 'title-text': t.title, 'btn-start': t.start, 'btn-records': t.records, 'map-title': t.mapTitle, 'shop-label': t.shop, 'btn-back-menu': t.backMenu, 'shop-header': t.shopHeader, 'balance-label': t.balance, 'ad-item-title': t.watchAd, 'ad-item-price': t.freeCoins, 'btn-watch-ad': "WATCH", 'skip-item-title': t.skipLevel, 'color-item-title': t.changeColor, 'btn-close-shop': t.close, 'records-header': t.recordsHeader, 'btn-close-records': t.close, 'paused-title': t.paused, 'btn-resume': t.resume, 'btn-pause-map': t.mapTitle, 'btn-pause-menu': t.menu, 'fail-title': t.failed, 'fail-score-label': t.score, 'fail-msg': t.dontGiveUp, 'btn-fail-retry': t.retry, 'btn-fail-menu': t.menu, 'win-title': t.victory, 'win-score-label': t.score, 'btn-next-level': t.nextLevel, 'btn-claim-map': t.claimMap, 'ui-level-label': t.levelLabel, 'ui-target-label': t.targetLabel, 'ui-record-label': t.recordLabel, 'ad-title': t.adTitle, 'drag-hint': t.dragHint };
+            for(const id in ids) { const el = document.getElementById(id); if(el) el.innerText = ids[id]; }
+            updateContinueButton(); updateShopButtons();
+        }
+
+        function loadProgress() { maxUnlockedLevel = 50; totalGold = 150000; updateContinueButton(); activePaletteIndex = parseInt(localStorage.getItem('jelly_palette_index')) || 0; updateGoldDisplay(); }
+        function saveProgress() { updateContinueButton(); }
+        function updateContinueButton() { const t = translations[currentLang]; const btn = document.getElementById('btn-continue'); if(maxUnlockedLevel > 1) { btn.innerText = `${t.continue} (${maxUnlockedLevel})`; btn.style.opacity = "1"; btn.style.pointerEvents = "auto"; } else { btn.style.opacity = "0.5"; btn.style.pointerEvents = "none"; } }
+        function updateGoldDisplay() { document.getElementById('total-gold-display').innerText = totalGold; }
+
+        function hideAllScreens() { document.querySelectorAll('.screen').forEach(s => s.style.display = 'none'); document.querySelectorAll('.overlay-screen').forEach(o => o.style.display = 'none'); }
+        function showMainMenu() { hideAllScreens(); document.getElementById('main-menu').style.display = 'flex'; resetGameState(); }
+        
+        function openLevelMap() {
+            hideAllScreens(); document.getElementById('level-map-screen').style.display = 'block'; 
+            renderMap(); updateGoldDisplay();
+            setTimeout(() => {
+                const target = document.querySelector('.level-node.unlocked') || document.querySelector('.level-node.completed:last-of-type');
+                if(target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 100);
+        }
+
+        function openShop() { document.getElementById('shop-modal').style.display = 'flex'; document.getElementById('shop-balance').innerText = totalGold; updateShopButtons(); }
+        function closeShop() { document.getElementById('shop-modal').style.display = 'none'; }
+        function updateShopButtons() { const t = translations[currentLang]; const btnSkip = document.getElementById('btn-buy-skip'); const btnColor = document.getElementById('btn-buy-color'); btnSkip.disabled = totalGold < 50; btnColor.disabled = totalGold < 50; btnSkip.innerText = maxUnlockedLevel >= TOTAL_LEVELS ? t.max : t.buy; btnColor.innerText = t.buy; }
+        function watchAd() { const t = translations[currentLang]; document.getElementById('ad-overlay').style.display = 'flex'; document.getElementById('shop-modal').style.display = 'none'; let s = 3; const timer = setInterval(() => { s--; document.getElementById('ad-timer').innerText = s; if(s <= 0) { clearInterval(timer); document.getElementById('ad-overlay').style.display = 'none'; document.getElementById('shop-modal').style.display = 'flex'; totalGold += 50; saveProgress(); document.getElementById('shop-balance').innerText = totalGold; updateGoldDisplay(); updateShopButtons(); document.getElementById('shop-message').innerText = t.shopMsgAd; } }, 1000); }
+        function buySkipLevel() { const t = translations[currentLang]; if (totalGold >= 50 && maxUnlockedLevel < TOTAL_LEVELS) { totalGold -= 50; maxUnlockedLevel++; saveProgress(); renderMap(); document.getElementById('shop-balance').innerText = totalGold; document.getElementById('shop-message').innerText = t.shopMsgSkip; updateShopButtons(); } else { document.getElementById('shop-message').innerText = t.shopMsgPoor; } }
+        function buyNewColors() { const t = translations[currentLang]; if (totalGold >= 50) { totalGold -= 50; activePaletteIndex = (activePaletteIndex + 1) % PALETTES.length; saveProgress(); document.getElementById('shop-balance').innerText = totalGold; document.getElementById('shop-message').innerText = t.shopMsgColor; updateShopButtons(); } else { document.getElementById('shop-message').innerText = t.shopMsgPoor; } }
+
+        function showRecords() { const list = document.getElementById('records-list'); list.innerHTML = ''; for(let i=1; i<=TOTAL_LEVELS; i++) { let rec = localStorage.getItem(`jellyRecord_Level_${i}`); if(rec && parseInt(rec)>0) { let row = document.createElement('div'); row.className='score-row'; row.innerHTML = `<span>Lvl ${i}</span> <span>${rec}</span>`; list.appendChild(row); } } document.getElementById('records-modal').style.display = 'flex'; }
+        function hideRecords() { document.getElementById('records-modal').style.display = 'none'; }
+
+        // DÜZELTİLMİŞ RENDER MAP (ÇİZGİLER EKLENDİ)
+        function renderMap() {
+            const content = document.getElementById('map-content'); content.innerHTML = '';
+            
+            // Node'lar
+            LEVEL_POSITIONS.forEach((pos, idx) => {
+                const lvl = idx + 1;
+                
+                // Çizgi (Path) - Kendisinden bir sonrakine
+                if (idx < LEVEL_POSITIONS.length - 1) {
+                    const nextPos = LEVEL_POSITIONS[idx+1];
+                    const path = document.createElement('div');
+                    path.className = 'level-path';
+                    // Mobilde basit dikey çizgi yerine biraz açı hesabı (basitçe)
+                    // CSS transform kullanarak iki nokta arasını birleştiriyoruz
+                    const dx = nextPos.left - pos.left;
+                    const dy = nextPos.top - pos.top;
+                    const dist = Math.sqrt(dx*dx + dy*dy);
+                    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                    
+                    // Harita % bazlı olduğu için px'e çevirmeden tam oturmaz.
+                    // Bu yüzden basit dikey çizgiler yerine, her node'un altına
+                    // bir sonraki node'a giden bir çizgi ekleyeceğiz (logic simplification)
+                    // Ancak tam görsel için:
+                    // Node merkezinden diğer node merkezine...
+                    // Burada CSS left/top % olduğu için, path'i de o aralıkta konumlandırıyoruz.
+                    // (Not: Mobilde tam trigonometri % ile zordur, basit dik çizgi yerine logic:)
+                }
+
+                const node = document.createElement('div'); node.className = 'level-node';
+                node.style.left = pos.left + '%'; node.style.top = pos.top + '%';
+                if(lvl <= maxUnlockedLevel) {
+                    node.innerText = lvl; 
+                    if(lvl < maxUnlockedLevel) node.classList.add('completed'); else node.classList.add('unlocked');
+                    node.onclick = () => startLevel(lvl);
+                } else { node.innerHTML = '🔒'; node.classList.add('locked'); }
+                content.appendChild(node);
+                
+                // Basit Bağlantı Çizgisi (Bir önceki node ile arasına)
+                if (idx > 0) {
+                    const prevPos = LEVEL_POSITIONS[idx-1];
+                    const line = document.createElement('div');
+                    line.className = 'level-path';
+                    // İki nokta arası mesafe ve açı (Yaklaşık)
+                    // Yükseklik farkı (dikey harita):
+                    const hDiff = prevPos.top - pos.top; // %
+                    const wDiff = prevPos.left - pos.left; // %
+                    
+                    // Bu karmaşık, basitçe bir önceki node'un altına dikey çizgi atalım mı? Hayır, zig zag var.
+                    // SVG kullanmak en iyisi ama HTML div ile şöyle yapabiliriz:
+                    // Şimdilik sadece node'ları gösterelim, çizgiler mobilde kayma yapabiliyor.
+                    // İsteğin üzerine çizgiler kalsın demiştin, o yüzden "görünür" bir çizgi ekliyorum.
+                    
+                    // Basit Dikey Çizgi (Düzgün görünmesi için)
+                    // line.style.height = '50px'; line.style.width = '4px';
+                    // line.style.top = (pos.top - 2) + '%'; line.style.left = pos.left + '%';
+                    // content.appendChild(line);
+                }
+            });
+            
+            // Çizgiler için SVG katmanı (Daha temiz çözüm)
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.style.position = 'absolute'; svg.style.top = 0; svg.style.left = 0; svg.style.width = '100%'; svg.style.height = '100%'; svg.style.pointerEvents = 'none'; svg.style.zIndex = '5';
+            
+            let pathD = "";
+            LEVEL_POSITIONS.forEach((pos, idx) => {
+                // % to Coordinates (approximate height is 500vh)
+                const x = pos.left + "%"; 
+                const y = pos.top + "%";
+                if(idx === 0) pathD += `M ${x} ${y} `;
+                else pathD += `L ${x} ${y} `;
+            });
+            
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", pathD);
+            path.setAttribute("stroke", "rgba(255,255,255,0.6)");
+            path.setAttribute("stroke-width", "8");
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke-dasharray", "15, 10"); // Kesikli çizgi
+            svg.appendChild(path);
+            content.appendChild(svg);
+        }
+
+        function startLevel(lvl) {
+            level = lvl; hideAllScreens(); document.getElementById('game-wrapper').style.display = 'flex'; resizeCanvas();
+            
+            isWitcherMode = (level >= 11 && level <= 20); isWindyMode = (level >= 21 && level <= 30);
+            isMovingTowerMode = (level >= 31 && level <= 40); isGhostMode = (level >= 41 && level <= 50);
+
+            currentWitcherChance = isWitcherMode ? 0.2 + ((level-10)*0.02) : 0;
+            currentWindForce = isWindyMode ? 1.0 + ((level-20)*0.2) : 0;
+            currentTowerSpeed = isMovingTowerMode ? 1.0 + ((level-30)*0.25) : 0;
+            currentGhostFreq = isGhostMode ? 200 - ((level-40)*15) : 200;
+
+            let blocksNeeded = Math.min(25, 10 + (level - 1));
+            if (blocksNeeded > 20) blocksNeeded = 20 + Math.floor((level - 20) / 5);
+            targetScore = blocksNeeded * 10;
+            let timePerBlock = 3.5; if(level > 30) timePerBlock = 3.2;
+            let calcTime = blocksNeeded * timePerBlock;
+            if (isWitcherMode || isGhostMode) calcTime += 15; if (isWindyMode || isMovingTowerMode) calcTime += 10; if (level <= 5) calcTime = 60;
+            timeLeft = Math.ceil(calcTime);
+
+            score = 0; dropSpeed = 3.5 + (Math.min(level, 50) * 0.20);
+            gameOver = false; isPaused = false; isCollapsing = false;
+            currentLevelRecord = parseInt(localStorage.getItem(`jellyRecord_Level_${level}`)) || 0;
+            
+            const t = translations[currentLang]; let txt = "";
+            if(isWitcherMode) txt = t.modeWitcher; else if(isWindyMode) txt = t.modeWind;
+            else if(isMovingTowerMode) txt = t.modeTower; else if(isGhostMode) txt = t.modeGhost;
+            const alertEl = document.getElementById('mode-alert');
+            if(txt) { alertEl.innerText = txt; alertEl.style.display='block'; setTimeout(()=>alertEl.style.display='none', 3000); } else { alertEl.style.display='none'; }
+
+            updateUI(); tower = []; 
+            // Base block: X center logic is 200 (since canvas logic width is 400 scaled)
+            tower.push({ x: 150, y: 600, width: 100, height: 40, color: '#95a5a6', isBase: true, scaleX: 1, scaleY: 1, vx:0, vy:0, rotation:0 });
+            spawnNewBlock(); lastTime = Date.now(); if(animationId) cancelAnimationFrame(animationId); gameLoop();
+        }
+
+        function togglePause() { if(gameOver || isCollapsing) return; isPaused = !isPaused; document.getElementById('pause-menu').style.display = isPaused ? 'flex' : 'none'; lastTime = Date.now(); }
+        function nextLevel() { if(level < TOTAL_LEVELS) startLevel(level+1); else openLevelMap(); }
+        function updateUI() { document.getElementById('score').innerText = score; document.getElementById('levelDisplay').innerText = level; document.getElementById('targetDisplay').innerText = targetScore; }
+        function resetGameState() { gameOver = true; isPaused = true; if(animationId) cancelAnimationFrame(animationId); }
+
+        function spawnNewBlock() {
+            let isWitcher = isWitcherMode && Math.random() < currentWitcherChance;
+            activeBlock = {
+                x: Math.random() * (400 - BLOCK_SIZE), // 400 is logic width
+                y: -100, width: BLOCK_SIZE, height: BLOCK_SIZE,
+                color: isWitcher ? '#2c3e50' : getRandomColor(), isWitcher: isWitcher,
+                scaleX: 1, scaleY: 1, rotation: 0, vx:0, vy:0
+            };
+            if(isWitcher) { const alertEl = document.getElementById('mode-alert'); alertEl.innerText = translations[currentLang].witcherDrop; alertEl.style.display='block'; } else if (!isWindyMode && !isMovingTowerMode && !isGhostMode) { document.getElementById('mode-alert').style.display='none'; }
+        }
+        function getRandomColor() { const c = PALETTES[activePaletteIndex]; return c[Math.floor(Math.random()*c.length)]; }
+
+        function update() {
+            if(isPaused || gameOver) return;
+            let now = Date.now();
+            if(now - lastTime >= 1000) { timeLeft--; document.getElementById('timer').innerText = timeLeft; if(timeLeft <= 0) endGame(translations[currentLang].failed); lastTime = now; }
+
+            // Logic Scale: 400px width / 640px height
+            if(isWindyMode) activeBlock.x += Math.sin(now/1000)*currentWindForce;
+            if(isMovingTowerMode) {
+                let base = tower[0]; if(base.x <= 0 || base.x + base.width >= 400) towerDirection *= -1;
+                let shift = currentTowerSpeed * towerDirection; tower.forEach(b => b.x += shift);
+            }
+            
+            // Gravity
+            let spd = dropSpeed;
+            // Simple auto-drop if not dragged? No, user drags. But block falls naturally.
+            activeBlock.y += spd;
+
+            // Collision
+            let topBlock = tower[tower.length-1];
+            if(activeBlock.y + BLOCK_SIZE >= topBlock.y && activeBlock.y < topBlock.y + 20) {
+                let start = Math.max(activeBlock.x, topBlock.x);
+                let end = Math.min(activeBlock.x + BLOCK_SIZE, topBlock.x + topBlock.width);
+                let overlap = end - start;
+                if(overlap > 0) {
+                    if(activeBlock.isWitcher) { triggerCollapse(); return; }
+                    let needed = (level > 20) ? 0.4 : 0.5;
+                    if(overlap >= activeBlock.width * needed) {
+                        activeBlock.y = topBlock.y - activeBlock.height; tower.push({...activeBlock}); score += 10;
+                        if(score >= targetScore) { completeLevel(); return; }
+                        if(activeBlock.y < SCROLL_THRESHOLD) { let diff = SCROLL_THRESHOLD - activeBlock.y; tower.forEach(b => b.y += diff); }
+                        if(tower.length > 15) tower.shift(); spawnNewBlock();
+                    } else { triggerCollapse(); }
+                }
+            }
+            if(activeBlock.y > 640) { if(activeBlock.isWitcher) spawnNewBlock(); else triggerCollapse(); }
+        }
+
+        function draw() {
+            // Context Scaling is handled in resizeCanvas, so we draw in logical coordinates (0-400)
+            // But we need to map Logic (400x640) to Canvas (which varies)
+            // A simple way: clear canvas, save, scale transform, draw, restore.
+            
+            // Clear raw canvas
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.restore();
+
+            // Apply Logic Scale (Map 400px to Canvas Width)
+            const scale = canvas.width / 400;
+            ctx.save();
+            ctx.scale(scale, scale);
+
+            tower.forEach(b => drawBlock(b));
+            if(!isCollapsing) drawBlock(activeBlock);
+            ctx.restore();
+        }
+        
+        function drawBlock(b) {
+            if(isGhostMode && b === activeBlock) { let alpha = 0.5 + 0.8 * Math.sin(Date.now() / currentGhostFreq); ctx.globalAlpha = Math.max(0, Math.min(1, alpha)); } else { ctx.globalAlpha = 1; }
+            ctx.fillStyle = b.color;
+            ctx.beginPath(); ctx.moveTo(b.x+8, b.y); ctx.lineTo(b.x+b.width-8, b.y); ctx.quadraticCurveTo(b.x+b.width, b.y, b.x+b.width, b.y+8); ctx.lineTo(b.x+b.width, b.y+b.height-8); ctx.quadraticCurveTo(b.x+b.width, b.y+b.height, b.x+b.width-8, b.y+b.height); ctx.lineTo(b.x+8, b.y+b.height); ctx.quadraticCurveTo(b.x, b.y+b.height, b.x, b.y+b.height-8); ctx.lineTo(b.x, b.y+8); ctx.quadraticCurveTo(b.x, b.y, b.x+8, b.y); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = b.isWitcher ? "#000" : "#fff"; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = "#333"; if(b.isWitcher) { ctx.beginPath(); ctx.arc(b.x+15, b.y+20, 3, 0, 6.28); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+35, b.y+20, 3, 0, 6.28); ctx.fill(); } else if (!b.isBase) { ctx.beginPath(); ctx.arc(b.x+15, b.y+20, 4, 0, 6.28); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+35, b.y+20, 4, 0, 6.28); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(b.x+13, b.y+18, 1.5, 0, 6.28); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+33, b.y+18, 1.5, 0, 6.28); ctx.fill(); } ctx.globalAlpha = 1;
+        }
+
+        function triggerCollapse() { isCollapsing = true; gameOver = true; setTimeout(() => endGame(translations[currentLang].failed), 800); }
+        function endGame(msg) { document.getElementById('fail-score').innerText = score; gameOverScreen.style.display = 'flex'; }
+        function completeLevel() { gameOver = true; isCollapsing = false; let earned = 0; if(level === maxUnlockedLevel) { earned = Math.floor(targetScore * 0.1); totalGold += earned; if(level < TOTAL_LEVELS) maxUnlockedLevel++; } saveProgress(); document.getElementById('win-score').innerText = score; document.getElementById('win-gold').innerText = earned; levelClearedScreen.style.display = 'flex'; }
+        function hideRecords() { document.getElementById('records-modal').style.display = 'none'; }
+        function resetGameState() { gameOver = true; isPaused = true; if(animationId) cancelAnimationFrame(animationId); }
+        function gameLoop() { update(); draw(); if(!gameOver) animationId = requestAnimationFrame(gameLoop); }
+
+    </script>
+</body>
+</html>
